@@ -1,28 +1,32 @@
-#include "packet_handler.hpp"
-#include "ipv4.hpp"
-#include "icmp.hpp"
-#include "packet_utils.hpp"
-
-#include <stdexcept>
+#include <ipv4.hpp>
+#include <iostream>
+#include <packet_handler.hpp>
 
 namespace netstack {
 
-void handle_icmp_packet(std::span<std::byte> data) {
-    auto icmp_packet = icmp::parse_icmp_packet(data);
-    icmp::create_reply(data, icmp_packet.header, icmp_packet.data);
+void PacketHandler::run() {
+    std::cout << "Application started || Reading stream" << std::endl;
+
+    while (true) {
+        try {
+            std::size_t packet_size = d_td.read_packet(d_buffer);
+            if (packet_size > 0) {
+                auto packet = std::span<std::byte>{d_buffer.data(), packet_size};
+                std::cout << "Received packet: " << packet_size << " bytes, IP version "
+                          << std::to_integer<unsigned>(packet[0] >> 4) << std::endl;
+
+                if (auto reply_len = handle(packet_size))
+                    d_td.write_packet(std::span{d_buffer}.first(*reply_len));
+            }
+        } catch (const std::exception &error) {
+            std::cerr << error.what() << '\n';
+        }
+    }
 }
 
-void handle_packet(std::span<std::byte> data) {
-    auto ip_packet = ipv4::parse_ip_packet(data);
-    auto protocol = static_cast<Protocol>(ip_packet.header.protocol);
-
-    switch (protocol) {
-    case Protocol::Icmp:
-        handle_icmp_packet(ip_packet.data);
-        break;
-    default:
-        throw std::invalid_argument("Failed to recognise packet protocol");
-    }
+std::optional<size_t> PacketHandler::handle(size_t packet_size) {
+    IPV4 ip_packet{d_buffer, packet_size};
+    return ip_packet.reply(icmp_handler, udp_handler);
 }
 
 } // namespace netstack

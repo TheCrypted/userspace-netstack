@@ -5,8 +5,34 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 namespace netstack {
+
+inline constexpr std::size_t max_ipv4_packet_size = 65'535;
+inline constexpr std::string tun_name{"tun0"};
+
+struct IPV4Header {
+    std::uint8_t version{};
+    std::uint8_t ihl{}; // In 32-bit words.
+    std::uint8_t tos{};
+    std::uint16_t tot_length{}; // In bytes
+    std::uint16_t identification{};
+    std::uint8_t flags{};
+    std::uint16_t fragment_offset{}; // In eight-byte units.
+    std::uint8_t ttl{};
+    std::uint8_t protocol{};
+    std::uint16_t checksum{};
+    std::uint32_t source_addr{};
+    std::uint32_t dest_addr{};
+};
+
+enum class Protocol : std::uint8_t { Icmp = 1, Tcp = 6, Udp = 17 };
+
+template <typename HeaderType> struct Packet {
+    HeaderType header{};
+    std::span<std::byte> data;
+};
 
 constexpr std::uint8_t read_8(std::span<const std::byte> byte_arr) {
     if (byte_arr.size() != 1) {

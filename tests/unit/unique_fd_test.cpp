@@ -17,7 +17,9 @@ TEST(UniqueFdTest, FdClosedOnDestruction) {
     const int _fd = 1;
 
     EXPECT_CALL(syscalls, close(_fd)).Times(1).WillOnce(::testing::Return(0));
-    { UniqueFd fd{_fd, syscalls}; }
+    {
+        UniqueFd fd{_fd, syscalls};
+    }
 }
 
 TEST(UniqueFdTest, GetAndIsValidSuccess) {
@@ -69,7 +71,9 @@ TEST(UniqueFdTest, MoveConstructionTransfersOwnership) {
 TEST(UniqueFdTest, InvalidDescriptorDoesNotClose) {
     ::testing::StrictMock<MockTunSyscalls> syscalls;
     EXPECT_CALL(syscalls, close(::testing::_)).Times(0);
-    { UniqueFd fd{-1, syscalls}; }
+    {
+        UniqueFd fd{-1, syscalls};
+    }
 }
 
 TEST(UniqueFdTest, MoveAssignmentFromInvalidClosesPreviousDescriptor) {

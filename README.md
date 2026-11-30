@@ -18,16 +18,25 @@ The executable is `build/network_stack`. Use `-DBUILD_TESTING=OFF` when configur
 
 ## Run
 
-Create a persistent TUN interface owned by your user (repeat after reboot or WSL shutdown):
+Create a persistent TUN interface owned by your user (repeat after reboot or WSL shutdown;
+opening a new terminal alone does not require setup again):
 
 ```sh
-sudo ip tuntap add dev tun0 mode tun user "$USER"
-sudo ip addr add 10.0.0.1/24 dev tun0
-sudo ip link set tun0 up
+./scripts/setup_tun.sh
 ./build/network_stack
 ```
 
-In separate terminals, run `sudo tcpdump -ni tun0 -vv -XX` and `ping -c 3 10.0.0.2`. The program logs packet lengths and IP versions. Ping replies are not implemented yet.
+The setup script requests `sudo` for system changes, creates `/dev/net/tun` if the TUN
+driver is available but its device node is missing, and reuses an existing `tun0`.
+It assigns only the host address `10.0.0.1`; `10.0.0.2` belongs to the user-space stack.
+
+In separate terminals, run `sudo tcpdump -ni tun0 -vv -XX` and
+`ping -I tun0 -c 3 10.0.0.2`. The program logs packet lengths and IP versions and
+handles ICMP echo requests.
+
+UDP port 9000 is bound to `EchoHandler`, but UDP reply-header construction is still
+unfinished: source/destination ports, length, and checksum must be populated before
+a normal UDP client can receive echo replies.
 
 ## Formatting
 

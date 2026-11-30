@@ -1,57 +1,51 @@
-#include "icmp.hpp"
+#include <icmp.hpp>
+#include <packet_utils.hpp>
 
-#include <algorithm>
+#include <stdexcept>
 
-namespace netstack::icmp {
+namespace netstack {
+namespace {
+constexpr std::size_t echo_header_size = 8;
+constexpr std::uint8_t echo_request_type = 8;
+constexpr std::uint8_t echo_reply_type = 0;
+} // namespace
 
-EchoHeader parse_header(std::span<const std::byte> packet) {
-    if (packet.size() < 8) {
-        throw std::invalid_argument("ICMP packet is shorter than the minimum header size");
+std::optional<std::size_t> ICMPHandler::reply(std::span<std::byte> buffer, size_t request_len,
+                                              const IPV4Header &) {
+    try {
+        if (request_len > buffer.size())
+            return std::nullopt;
+        auto packet = buffer.first(request_len);
+        const auto request = parse_header(packet);
+        if (request.type != echo_request_type || request.code != 0)
+            return std::nullopt;
+
+        // Echo replies preserve the existing payload; only the header needs rewriting.
+        populate_reply_header(packet, request);
+        return request_len;
+    } catch (const std::invalid_argument &) {
+        return std::nullopt;
     }
+}
 
-    EchoHeader header{};
-    header.type = read_8(packet.subspan(0, 1));
-    header.code = read_8(packet.subspan(1, 1));
-    header.checksum = read_16(packet.subspan(2, 2));
-    header.identifier = read_16(packet.subspan(4, 2));
-    header.seq_num = read_16(packet.subspan(6, 2));
+ICMPHandler::EchoHeader ICMPHandler::parse_header(std::span<const std::byte> packet) {
+    if (packet.size() < echo_header_size)
+        throw std::invalid_argument("ICMP packet is shorter than the minimum header size");
 
-    if (internet_checksum(packet) != 0) {
+    if (internet_checksum(packet) != 0)
         throw std::invalid_argument("ICMP message failed checksum");
-    }
 
-    return header;
+    return {read_8(packet.subspan(0, 1)), read_8(packet.subspan(1, 1)),
+            read_16(packet.subspan(4, 2)), read_16(packet.subspan(6, 2))};
 }
 
-Packet<EchoHeader> parse_icmp_packet(std::span<std::byte> data) {
-    return {parse_header(data), data.subspan(8)};
+void ICMPHandler::populate_reply_header(std::span<std::byte> packet, const EchoHeader &request) {
+    write_8(packet.subspan(0, 1), echo_reply_type);
+    write_8(packet.subspan(1, 1), 0);
+    write_16(packet.subspan(2, 2), 0);
+    write_16(packet.subspan(4, 2), request.identifier);
+    write_16(packet.subspan(6, 2), request.seq_num);
+    write_16(packet.subspan(2, 2), internet_checksum(packet));
 }
 
-void create_header(std::span<std::byte> buffer, std::uint8_t type, std::uint16_t identifier,
-                   std::uint16_t seq_num, size_t payload_len) {
-    if (buffer.size() < 8) {
-        throw std::invalid_argument("ICMP packet is shorter than the minimum header size");
-    }
-
-    write_8(buffer.subspan(0, 1), type);
-    write_8(buffer.subspan(1, 1), 0);  // Code
-    write_16(buffer.subspan(2, 2), 0); // put a 0 value in for checksum initially
-    write_16(buffer.subspan(4, 2), identifier);
-    write_16(buffer.subspan(6, 2), seq_num);
-
-    auto checksum = internet_checksum(buffer.first(8 + payload_len));
-    write_16(buffer.subspan(2, 2), checksum);
-}
-
-void create_reply(std::span<std::byte> buffer, const EchoHeader &header,
-                  std::span<const std::byte> data) {
-    size_t header_size = 8;
-    if (data.size() + header_size > buffer.size())
-        throw std::invalid_argument("Reply buffer incorrect size for payload");
-
-    std::copy(data.begin(), data.end(), buffer.begin() + header_size);
-
-    create_header(buffer, 0, header.identifier, header.seq_num, data.size());
-}
-
-} // namespace netstack::icmp
+} // namespace netstack

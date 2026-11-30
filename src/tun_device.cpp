@@ -1,4 +1,5 @@
 #include "tun_device.hpp"
+#include "packet_utils.hpp"
 #include "tun_syscalls.hpp"
 
 #include <cerrno>
@@ -12,13 +13,13 @@
 
 namespace netstack {
 
-TunDevice::TunDevice(const std::string &name, TunSyscalls &syscaller)
+TunDevice::TunDevice(const std::string &name, const TunSyscalls &syscaller)
     : name(name), tun_fd(syscaller.open_device(), syscaller), _syscaller(syscaller) {
     if (!tun_fd.is_valid()) {
         throw std::system_error(errno, std::generic_category(), "Failed to open TUN device");
     }
 
-    struct ifreq ifr {};
+    struct ifreq ifr{};
     std::strncpy(ifr.ifr_name, name.c_str(), IFNAMSIZ - 1);
     ifr.ifr_flags = IFF_TUN | IFF_NO_PI;
 
@@ -27,7 +28,7 @@ TunDevice::TunDevice(const std::string &name, TunSyscalls &syscaller)
     }
 }
 
-std::size_t TunDevice::read_packet() {
+std::size_t TunDevice::read_packet(std::span<std::byte> buffer) const {
     while (true) {
         auto packet_size = _syscaller.read(tun_fd.get(), buffer);
         if (packet_size < 0) {
@@ -42,7 +43,7 @@ std::size_t TunDevice::read_packet() {
     }
 }
 
-std::size_t TunDevice::write_packet(std::span<const std::byte> packet) {
+std::size_t TunDevice::write_packet(std::span<const std::byte> packet) const {
     if (packet.size() > max_ipv4_packet_size) {
         throw std::invalid_argument("write_packet received packet greater than allowed size.");
     } else if (packet.empty()) {

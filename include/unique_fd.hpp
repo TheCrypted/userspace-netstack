@@ -11,7 +11,7 @@ class UniqueFd {
 public:
     explicit UniqueFd(int fd = -1) noexcept : fd(fd) {}
     // The syscall provider must outlive this descriptor and any moved owner.
-    UniqueFd(int fd, TunSyscalls &syscalls) noexcept : fd(fd), syscalls(&syscalls) {}
+    UniqueFd(int fd, const TunSyscalls &syscalls) noexcept : fd(fd), syscalls(&syscalls) {}
     ~UniqueFd() {
         if (fd >= 0)
             close_descriptor();
@@ -22,7 +22,10 @@ public:
     // Prevent copy assignment
     UniqueFd &operator=(const UniqueFd &) = delete;
 
-    UniqueFd(UniqueFd &&other) noexcept : fd(other.fd), syscalls(other.syscalls) { other.fd = -1; }
+    UniqueFd(UniqueFd &&other) noexcept : fd(other.fd), syscalls(other.syscalls) {
+        other.fd = -1;
+        other.syscalls = nullptr;
+    }
     UniqueFd &operator=(UniqueFd &&other) noexcept {
         if (this == &other)
             return *this;
@@ -33,6 +36,7 @@ public:
         fd = other.fd;
         syscalls = other.syscalls;
         other.fd = -1;
+        other.syscalls = nullptr;
         return *this;
     }
 
@@ -42,14 +46,18 @@ public:
 
 private:
     void close_descriptor() noexcept {
+        if (fd < 0)
+            return;
+
         if (syscalls)
             syscalls->close(fd);
         else
             ::close(fd);
+        fd = -1;
     }
 
     int fd;
-    TunSyscalls *syscalls = nullptr;
+    const TunSyscalls *syscalls = nullptr;
 };
 
 } // namespace netstack

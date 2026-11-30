@@ -1,29 +1,18 @@
-#include "tun_device.hpp"
-#include "ipv4.hpp"
-#include "tun_syscalls.hpp"
+#include <application_handler.hpp>
+#include <packet_handler.hpp>
+#include <tun_syscalls.hpp>
+#include <udp.hpp>
 
-#include <cstddef>
-#include <iostream>
-#include <span>
-#include <stdexcept>
+#include <vector>
 
 int main() {
-    std::cout << "Application started || Reading stream" << std::endl;
     netstack::LinuxTunSyscalls syscalls;
-    auto td = netstack::TunDevice("tun0", syscalls);
+    netstack::EchoHandler echo_handler;
+    auto x = echo_handler.handle({}, 0);
 
-    while (true) {
-        try {
-            auto packet_size = td.read_packet();
-            if (packet_size > 0) {
-                auto packet = std::span<const std::byte>{td.buffer.data(), packet_size};
-                std::cout << "Received packet: " << packet_size << " bytes, IP version "
-                          << static_cast<unsigned>(netstack::ipv4::version(packet)) << std::endl;
-            }
-        } catch (const std::runtime_error &error) {
-            std::cerr << error.what() << '\n';
-        }
-    }
+    netstack::PacketHandler handler(
+        syscalls, std::vector<netstack::UDPHandler::Binding>{{9000, &echo_handler}});
+    handler.run();
 
     return 0;
 }
