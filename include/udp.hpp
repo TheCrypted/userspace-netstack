@@ -15,6 +15,7 @@ class UDPHandler {
 public:
     using Binding = std::pair<uint16_t, ApplicationHandler *>;
     static constexpr Protocol protocol = Protocol::Udp;
+    static constexpr int header_len{8};
 
     UDPHandler() = default;
     UDPHandler(const std::vector<Binding> &init_bindings) : d_ports(init_bindings) {};
@@ -33,7 +34,7 @@ private:
     struct UdpHeader {
         std::uint16_t sourceP;
         std::uint16_t destP;
-        std::uint16_t length;
+        std::uint16_t packet_length;
         std::uint16_t checksum;
     };
 
@@ -41,6 +42,9 @@ private:
 
     // IP addresses use the numeric representation returned by read_32().
     UdpHeader parse_header(std::span<std::byte> packet, std::uint32_t sIP, std::uint32_t dIP);
+
+    void populate_reply_header(std::span<std::byte> buffer, const UdpHeader &req_header,
+                               const IPV4Header &ip_header, size_t payload_len);
 };
 
 } // namespace netstack

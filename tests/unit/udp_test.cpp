@@ -72,6 +72,7 @@ TEST_F(UdpTest, RepliesCorrectEchoLen) {
 
     uint16_t rSourceP = read_16(std::span{packet}.subspan(0, 2));
     uint16_t rDestP = read_16(std::span{packet}.subspan(2, 2));
+    // Check if the reply switches the source and dest ports
     EXPECT_EQ(rDestP, 54321u);
     EXPECT_EQ(rSourceP, 9000u);
     // EXPECT_EQ(header.length, 11u);
