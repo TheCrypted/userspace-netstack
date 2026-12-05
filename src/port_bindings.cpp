@@ -3,10 +3,16 @@
 
 namespace netstack {
 
-PortBinding::PortBinding(const Bindings &init_bindings) : d_port_map(init_bindings) {}
+PortBinding::PortBinding(const Bindings &init_bindings) : d_port_map(init_bindings) {
+    std::sort(d_port_map.begin(), d_port_map.end(),
+              [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
+}
 
 PortBinding::PortBinding(Bindings &&init_bindings) noexcept
-    : d_port_map(std::move(init_bindings)) {}
+    : d_port_map(std::move(init_bindings)) {
+    std::sort(d_port_map.begin(), d_port_map.end(),
+              [](const auto &lhs, const auto &rhs) { return lhs.first < rhs.first; });
+}
 
 void PortBinding::bind_port(uint16_t port, ApplicationHandler &handler) {
     auto it = find(port);

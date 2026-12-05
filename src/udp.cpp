@@ -7,27 +7,12 @@
 
 namespace netstack {
 
-namespace {
-std::uint16_t udp_checksum(std::span<const std::byte> packet, std::uint32_t sIP,
-                           std::uint32_t dIP) {
-    std::uint32_t acc = static_cast<std::uint16_t>(~internet_checksum(packet));
-
-    acc += sIP >> 16;
-    acc += sIP & 0xffff;
-    acc += dIP >> 16;
-    acc += dIP & 0xffff;
-    acc += 0x0011;
-    acc += static_cast<std::uint16_t>(packet.size());
-
-    while (acc >> 16)
-        acc = (acc & 0xffff) + (acc >> 16);
-
-    return static_cast<std::uint16_t>(~acc);
-}
-} // namespace
-
 std::optional<size_t> UDPHandler::reply(std::span<std::byte> buffer, size_t request_len,
                                         const IPV4Header &ip_header) {
+    if (request_len > buffer.size()) {
+        throw std::invalid_argument("UDPHandler received buffer smaller than request length");
+    }
+
     auto packet = buffer.first(request_len);
     auto header = parse_header(packet, ip_header.source_addr, ip_header.dest_addr);
 
@@ -35,15 +20,21 @@ std::optional<size_t> UDPHandler::reply(std::span<std::byte> buffer, size_t requ
     if (handler == nullptr)
         return std::nullopt;
 
-    if (request_len > buffer.size()) {
-        throw std::invalid_argument("UDPHandler received buffer smaller than request length");
+    auto payload_buffer = buffer.subspan(header_len);
+
+    const std::optional<size_t> reply_size = handler->handle(payload_buffer, header.packet_length - header_len);
+    if (reply_size == std::nullopt)
+        return reply_size;
+
+    const auto ipv4_header_size = static_cast<size_t>(ip_header.ihl) * 4;
+    const auto max_payload_size = max_ipv4_packet_size - ipv4_header_size - header_len;
+    if (reply_size > payload_buffer.size() || reply_size > max_payload_size) {
+        throw std::invalid_argument("UDP reply length exceeds buffer or IPv4 packet capacity");
     }
 
-    size_t reply_size = handler->handle(buffer.subspan(header_len), header.packet_length - header_len);
+    populate_reply_header(buffer, header, ip_header, reply_size.value());
 
-    populate_reply_header(buffer, header, ip_header, header.packet_length - header_len);
-
-    return header_len + reply_size;
+    return header_len + reply_size.value();
 }
 
 UDPHandler::UdpHeader UDPHandler::parse_header(std::span<std::byte> packet, std::uint32_t sIP,

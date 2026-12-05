@@ -37,6 +37,7 @@ if (BUILD_TESTING)
     find_package(GTest CONFIG REQUIRED)
 
     add_executable(netstack_tests
+        tests/unit/packet_utils_test.cpp
         tests/unit/ipv4_test.cpp
         tests/unit/ipv4_dispatch_test.cpp
         tests/unit/icmp_test.cpp

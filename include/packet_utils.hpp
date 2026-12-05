@@ -1,11 +1,13 @@
 #ifndef NETSTACK_PACKET_UTILS_HPP
 #define NETSTACK_PACKET_UTILS_HPP
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace netstack {
 
@@ -94,6 +96,23 @@ constexpr void write_32(std::span<std::byte> byte_arr, std::uint32_t value) {
 }
 
 std::uint16_t internet_checksum(std::span<const std::byte> packet);
+
+// Checksum the complete UDP datagram and its IPv4 pseudo-header.
+// IP addresses use the numeric representation returned by read_32().
+// For generation, zero the checksum field first; for validation, a valid
+// checksummed datagram returns zero. Encode a generated zero as 0xffff on the wire.
+std::uint16_t udp_checksum(std::span<const std::byte> packet, std::uint32_t sIP,
+                           std::uint32_t dIP);
+
+void consume(std::string& res, std::string_view& buffer);
+void consume(size_t& res, std::string_view& buffer);
+
+// Consume one RFC 5424 timestamp, skipping leading whitespace and leaving the
+// following separator in buffer. Convert the supplied offset to UTC and discard
+// fractional seconds. No string copies are made. Throws std::invalid_argument
+// for malformed/missing timestamps or NILVALUE (-), which sys_seconds cannot
+// represent; on failure, both res and buffer remain unchanged.
+void consume(std::chrono::sys_seconds& res, std::string_view& buffer);
 
 } // namespace netstack
 
