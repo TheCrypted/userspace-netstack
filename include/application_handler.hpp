@@ -30,7 +30,7 @@ public:
         std::chrono::sys_seconds timestamp{};
         std::string hostname;
         std::string appname;
-        size_t procid{};
+        std::string procid{};
         std::string msgid;
         std::string msg;
     };

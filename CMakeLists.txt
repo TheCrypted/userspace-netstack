@@ -19,6 +19,9 @@ add_executable(network_stack
     include/packet_utils.hpp
     include/packet_handler.hpp
     include/udp.hpp
+    include/application_handler.hpp
+    include/lfqueue.hpp
+    src/application_handler.cpp
 )
 
 target_compile_features(network_stack PRIVATE cxx_std_20)
@@ -44,6 +47,7 @@ if (BUILD_TESTING)
         tests/unit/udp_test.cpp
         tests/unit/unique_fd_test.cpp
         tests/unit/tun_device_test.cpp
+        tests/unit/lfqueue_test.cpp
         tests/integration/packet_handler_test.cpp
         src/ipv4.cpp
         src/icmp.cpp

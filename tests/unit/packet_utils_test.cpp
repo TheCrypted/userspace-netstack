@@ -67,6 +67,22 @@ TEST(UtilTest, ConsumeNumMultipleWhitespace) {
     ASSERT_EQ(result, 14001);
 }
 
+TEST(UtilTest, ConsumeEndingWithStr) {
+    std::string_view str_view{"      14001"};
+    std::string resStr;
+
+    consume(resStr, str_view);
+    ASSERT_EQ(resStr, "14001");
+}
+
+TEST(UtilTest, ConsumeEndingWithNum) {
+    std::string_view str_view{"      14001"};
+    size_t resNum;
+
+    consume(resNum, str_view);
+    ASSERT_EQ(resNum, 14001);
+}
+
 TEST(UtilTest, ConsumeTimestampConvertsOffsetsAndFractionsToUtcSeconds) {
     struct Case {
         std::string_view input;
@@ -90,7 +106,7 @@ TEST(UtilTest, ConsumeTimestampConvertsOffsetsAndFractionsToUtcSeconds) {
         {"1969-12-31T23:59:59.9Z", std::chrono::seconds{-1}},
     };
 
-    for (const auto& test : cases) {
+    for (const auto &test : cases) {
         SCOPED_TRACE(test.input);
         auto remaining = test.input;
         std::chrono::sys_seconds result{std::chrono::seconds{42}};

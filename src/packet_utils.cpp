@@ -40,7 +40,7 @@ std::uint16_t udp_checksum(std::span<const std::byte> packet, std::uint32_t sIP,
     return static_cast<std::uint16_t>(~acc);
 }
 
-void consume(std::string& res, std::string_view&  buffer) {
+void consume(std::string& res, std::string_view& buffer) {
     size_t cursor{0};
     int non_wspace_seen{-1};
 
@@ -57,9 +57,14 @@ void consume(std::string& res, std::string_view&  buffer) {
         }
         ++cursor;
     }
+
+    if (non_wspace_seen >= 0) {
+        res = buffer.substr(non_wspace_seen, buffer.size()-non_wspace_seen);
+        buffer.remove_prefix(buffer.size());
+    }
 }
 
-void consume(size_t& res, std::string_view&  buffer) {
+void consume(size_t& res, std::string_view& buffer) {
     size_t cursor{0};
     int non_wspace_seen{-1};
     size_t num = 0;
@@ -78,6 +83,11 @@ void consume(size_t& res, std::string_view&  buffer) {
             num += buffer[cursor] - '0';
         }
         ++cursor;
+    }
+
+    if (non_wspace_seen >= 0) {
+        res = num;
+        buffer.remove_prefix(buffer.size());
     }
 }
 
